@@ -14,6 +14,83 @@ inspection. Support categories describe evidence, not calibrated probabilities.
 Version `0.9.0-beta.2` is currently a **development candidate**, not a published
 release. Use for research; it is not validated for clinical diagnosis.
 
+## Get started
+
+Read the [step-by-step first-run guide](docs/usage.md) if you are new to
+Nextflow or viSUM. Use Linux with Java, Nextflow and an installed environment
+backend. Nextflow manages the analysis programs; you do not install each one by hand.
+
+### Choose one environment backend
+
+| Installed manager | Profile to use |
+| --- | --- |
+| Conda | `-profile conda` |
+| Mamba with Conda | `-profile mamba` |
+| Micromamba | `-profile micromamba` |
+
+**A backend must be selected explicitly.** The examples use Conda: replace
+`conda` with your backend in setup, analysis and resume commands. No
+separate site configuration is needed for normal local use.
+
+### Clone and prepare the default tools
+
+```bash
+git clone --branch dev/beta.2-release https://github.com/ViDaB-Lab/viSUM.git
+cd viSUM
+nextflow run visum_nextflow.nf -profile conda --setup
+```
+
+Wait for setup to finish, then analyze an assembled nucleotide FASTA:
+
+```bash
+nextflow run visum_nextflow.nf -profile conda \
+  --input /data/assembly.fasta --prefix sample01 --type dna \
+  --outdir results
+```
+
+Replace the input path with your own file. Use `--type rna` for assembled
+transcripts. Raw reads and protein FASTAs are not the analysis input.
+
+Start with `results/sample01_results/viharmony/sample01.viral_candidates.summary.tsv`
+and the matching `.fasta`. The FASTA includes retained and provisional
+candidates: check the summary labels. Taxonomy, TE exports, CheckV results,
+vCONTACT3 context and detailed audits are also available.
+
+Repeat the same analysis command with `-resume` to continue an interrupted
+run. Keep the original launch directory, `.nextflow/` and `work/`.
+See [batch CSV inputs](docs/usage.md#5-run-several-samples-together) for multiple samples.
+
+### Include optional viCAT
+
+viCAT is off by default. To prepare its viral and nonviral references, use:
+
+```bash
+nextflow run visum_nextflow.nf -profile conda --setup --run_vicat true
+```
+
+Then add `--run_vicat true` to analysis commands. Automatic setup downloads
+the required sources; no manual MetaVR file selection is needed. Building these
+references needs substantial RAM/disk: the default viral build requests 160 GB
+RAM within a 192-GB local budget. The optional `vicat_build_high_power`
+profile supplies a larger allocation. Read [viCAT preparation](docs/vicat-database-preparation.md)
+before starting this build.
+
+Databases, other software bundles and environments default to
+`databases/`, `tools/` and `.conda/` inside the installation.
+Some bundled tools live under database subfolders; keep the generated layout.
+You do not need directory overrides for an ordinary installation.
+
+The default analysis budget is 8 CPUs/64 GB. Set per-tool CPUs and memory to fit
+your workstation or cluster using the [resource guide](docs/resources.md).
+
+- [Install and run viSUM](docs/usage.md)
+- [Database setup and reuse](docs/database-setup.md)
+- [CPU, RAM and SLURM](docs/resources.md)
+- [Understand candidates and taxonomy](docs/interpretation.md)
+- [Output files and columns](docs/reporting-bundle.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [All documentation](docs/README.md)
+
 ## What's changed since beta.1
 
 - **Simpler setup and resume.** Use ordinary Nextflow commands. Database
@@ -50,62 +127,6 @@ release. Use for research; it is not validated for clinical diagnosis.
 Use a new work/results directory when moving from beta.1. Output filenames and
 some TE destinations have changed; beta.1 results should not be silently mixed
 with beta.2 results. See the [changelog](CHANGELOG.md).
-
-## Get started
-
-Use Linux with Java, Nextflow and a supported package manager on `PATH`.
-Nextflow uses Conda by default and manages environment creation, activation and reuse.
-Clone the candidate
-branch and prepare the default tools once:
-
-```bash
-git clone --branch dev/beta.2-release https://github.com/ViDaB-Lab/viSUM.git
-cd viSUM
-nextflow run visum_nextflow.nf --setup
-```
-
-Then analyze an assembled nucleotide FASTA:
-
-```bash
-nextflow run visum_nextflow.nf \
-  --input /data/contigs.fasta --prefix sample01 --type dna \
-  --outdir results/sample01
-```
-
-Use `--type rna` for assembled transcripts. Resume by repeating the analysis
-command with `-resume` from its original launch directory. Keep `.nextflow/`
-and the task work directory.
-
-Databases default to `<installation>/databases`, tool/model bundles to
-`<installation>/tools`, and Conda environments to `<installation>/.conda`.
-You do not need to set those paths unless you want different locations.
-
-Mamba and Micromamba are available through native Nextflow settings in
-`-c site.config`. See [environment settings](docs/usage.md#conda-mamba-and-micromamba)
-for the settings and required executables for each backend.
-
-viCAT is optional and off by default. To also prepare its viral and nonviral
-databases:
-
-```bash
-nextflow run visum_nextflow.nf --setup --run_vicat true
-```
-
-The viral build defaults to 8 threads and a 160 GB task request, with a 96 GB
-DuckDB buffer setting and a 192 GB local scheduling budget. Add
-`-profile vicat_build_high_power` to request 32 build threads and 350 GB RAM
-within a 400 GB local budget. Full-input taxonomy parity passed with the
-lower-memory settings. Complete fresh source-build validation is pending.
-See [viCAT resources](docs/vicat-database-preparation.md#resources). Enable viCAT
-during analysis with `--run_vicat true` to use its prepared databases.
-
-- [Installation, single/batch runs and resume](docs/usage.md)
-- [Database setup and reuse](docs/database-setup.md)
-- [CPU, RAM and SLURM configuration](docs/resources.md)
-- [Understanding candidates and taxonomy](docs/interpretation.md)
-- [Output folders and exact columns](docs/reporting-bundle.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Documentation index](docs/README.md)
 
 ## How it works
 
@@ -166,7 +187,7 @@ classification* (Version v0.9.0-beta.1). Zenodo.
 [doi:10.5281/zenodo.22774539](https://doi.org/10.5281/zenodo.22774539).
 Do not describe that archived beta.1 record as a beta.2 release.
 
-+| Program | Reference |
+| Program | Reference |
 | --- | --- |
 | geNomad | Camargo AP et al. (2024). [Identification of mobile genetic elements with geNomad](https://doi.org/10.1038/s41587-023-01953-y). *Nature Biotechnology* **42**, 1303–1312. |
 | VirSorter2 | Guo J et al. (2021). [VirSorter2: a multi-classifier, expert-guided approach to detect diverse DNA and RNA viruses](https://doi.org/10.1186/s40168-020-00990-y). *Microbiome* **9**, 37. |
@@ -194,6 +215,8 @@ Include the following methods where used by the enabled tools or database builde
 - **HMMER3:** Eddy SR (2011). [Accelerated Profile HMM Searches](https://doi.org/10.1371/journal.pcbi.1002195). *PLOS Computational Biology* **7**, e1002195.
 
 Software citations do not replace database attribution. Cite the source resources and exact releases used for reference proteins, taxonomy and retroelement models. For example, use the release-specific reference in the [vConTACT3 database citation guide](https://vcontact3.readthedocs.io/en/latest/citations.html) and the appropriate database reference from [TEsorter's citation instructions](https://github.com/zhangrengang/TEsorter#citation). For viCAT, credit the supplied viral and nonviral source resources as well as viSUM; for VITAP, record the ICTV/reference release used to build its database.
+
+</details>
 
 ## License and support
 

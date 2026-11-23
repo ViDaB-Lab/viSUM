@@ -8,10 +8,12 @@ the release-cleanup pass itself does not change RC3 biological decisions.
 
 ### Usage and installation
 
-- Native Conda is now the default Nextflow environment backend; Mamba is an
-  explicit optional site setting. Environment prefixes remain in the
-  installation's `.conda` directory unless overridden. No custom manager,
-  backend auto-detection, shell-profile edits or manager installation is added.
+- Select native Nextflow environments with an explicit conda, mamba or
+  micromamba profile. Environments stay in the installation's .conda
+  directory unless overridden. No backend auto-detection or shell edits.
+- User guides now lead with prerequisite checks, backend selection, setup,
+  DNA/RNA and CSV runs, results and resume. Examples match the current
+  profiles and parallel setup; advanced resources/SLURM remain separate.
 
 - Ordinary Nextflow entrypoint/config discovery and native resume.
 - Database preparation is a separate `--setup` command; analysis reads prepared assets.

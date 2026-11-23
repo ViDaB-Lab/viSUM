@@ -196,34 +196,54 @@ def visumHelp() {
 viSUM 0.9.0-beta.2 — viral sequence discovery, refinement, and taxonomy harmonization
 
 USAGE
-  Run from the installation directory, or use an absolute workflow path.
+  Use Linux with Java, Nextflow and an installed environment backend.
+  Examples run from the viSUM installation directory.
 
-  Prepare the default tools before the first analysis:
-    nextflow run visum_nextflow.nf --setup
+  1. Choose ONE backend profile for setup AND analysis:
+       -profile conda       Conda is installed
+       -profile mamba       Mamba and Conda are installed
+       -profile micromamba  Micromamba is installed
+     viSUM does not auto-detect a backend. Examples below use conda.
 
-  Also build optional viCAT databases:
-    nextflow run visum_nextflow.nf --setup --run_vicat true
+  2. Prepare the default tools once (no FASTA required):
+       nextflow run visum_nextflow.nf -profile conda --setup
 
-  Single FASTA:
-    nextflow run visum_nextflow.nf \\
-      --input INPUT.fasta --prefix SAMPLE --type dna|rna [options]
+     Include optional viCAT if resources permit:
+       nextflow run visum_nextflow.nf -profile conda --setup --run_vicat true
 
-  Multiple FASTAs:
-    nextflow run visum_nextflow.nf \\
-      --prefix_many samples.csv --indir INPUT_DIRECTORY [options]
+  3. Analyze one assembled nucleotide FASTA:
+       nextflow run visum_nextflow.nf -profile conda \\
+         --input /data/assembly.fasta --prefix sample01 --type dna --outdir results
+     Use --type rna for assembled transcripts. Do not provide raw reads/proteins.
+     Add --run_vicat true if its databases are prepared and you want its evidence.
 
-  Help only:
-    nextflow run visum_nextflow.nf --help
+  Or analyze multiple FASTAs:
+       nextflow run visum_nextflow.nf -profile conda \\
+         --prefix_many samples.csv --indir /data/assemblies --outdir results_batch
+     CSV header: prefix,type,fasta
+     Each row is a sample; relative FASTA paths are resolved against --indir.
+     Do not combine CSV options with --input, --prefix or --type.
 
-  Resume an analysis: repeat its command from the original launch directory
-  with -resume, or -resume RUN_NAME to select a particular analysis.
+  Results: <outdir>/<sample>_results/viharmony/
+     Start with <sample>.viral_candidates.summary.tsv and its matching FASTA.
+     The export includes retained AND provisional candidates. TE exports are separate.
+
+  Resume: repeat the SAME analysis command in the ORIGINAL launch directory
+     with -resume (or -resume RUN_NAME). Keep .nextflow/ and the work directory.
+     Use nextflow log to find a previous run.
+
+  Help only, without setup or analysis:
+       nextflow run visum_nextflow.nf --help
+
+  First-run guide: docs/usage.md. Default local analysis budget: 8 CPUs / 64 GB.
+  See docs/resources.md to set your budget and per-program CPU/RAM requests.
 
 INPUT
   --setup                     Prepare enabled tools only, without analysis inputs.
                                Selection uses the same --run_* flags as analysis.
   --input PATH                 Input FASTA for a single sample.
   --prefix TEXT                Sample identifier for single-sample mode.
-                               Allowed: letters, numbers, ., _, and -.
+                               Start with a letter/number; then letters, numbers, ., _, -.
   --type dna|rna               Input type. RNA mode supports mixed DNA/RNA
                                viruses in metatranscriptomic assemblies.
   --prefix_many PATH           CSV with header: prefix,type,fasta.
@@ -366,7 +386,10 @@ NOTES
   No shipped task wall-time limits; cluster queue limits still apply.
   Preserve the launch .nextflow directory and work directory for resume.
   Use a new work/output directory when changing viSUM versions.
-  Profiles: local (default), local_safe, local_full, vicat_build_high_power, slurm.
+  Backend profiles: conda, mamba, micromamba (choose one).
+  Resource/execution profiles: local, local_safe, local_full, vicat_build_high_power, slurm.
+  Combine profiles in ONE argument, e.g. -profile micromamba,slurm.
+  Setup schedules independent tools concurrently; viCAT builds remain sequential.
   SLURM users must supply their site's queue/account settings with -c site.config.
   Read docs/usage.md for examples and docs/reporting-bundle.md for output fields.
   Advanced version pins, download URLs, checksums, and database-build controls

@@ -48,10 +48,10 @@ early TE veto and retaining all later origin safeguards. TE routing never turns
 an otherwise blocked conflict into a viral export. Old review annotations remain
 available, including for records whose ordinary decision is nonviral.
 
-Summaries include original/final/parent IDs, coordinates, sequence length, ordinary
-eligibility, confidence, destination, TE flag/architecture/scope, TE order and
-superfamily, viral-evidence scope, locus counts, cluster locations, supporting
-tools and the full semicolon-delimited reported taxonomy. Missing values are
+The compact summaries include original/final/parent IDs, coordinates, length,
+candidate status, viral confidence, supporting tools, reported taxonomy and TE
+flag/architecture/scope. Detailed locus counts, cluster locations, destination
+and ordinary eligibility are in the evidence/routing audits. Missing values are
 `NA`, distinct from zero. The audit also preserves uncapped taxonomy, domain
 assignments, competing consensus and the original routing reason.
 

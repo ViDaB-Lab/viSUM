@@ -1,94 +1,103 @@
 # Prepare and reuse databases
 
-[Documentation](README.md) · [viCAT databases](vicat-database-preparation.md)
+[Start here](usage.md) · [viCAT preparation](vicat-database-preparation.md) · [Resources](resources.md)
 
-## Default setup
+## First setup
 
-From the viSUM installation directory:
+Run from the viSUM installation directory:
 
 ```bash
-nextflow run visum_nextflow.nf --setup
+nextflow run visum_nextflow.nf -profile conda --setup
 ```
 
-Setup prepares enabled database-bearing programs sequentially, including the
-DNA- and RNA-specific tools. Do not supply FASTA, prefix or molecule-type options.
-It creates the required preparation environments and validates the assets.
-Ordinary analysis only reads prepared assets; it never runs global installers.
+Replace `conda` with `mamba` or `micromamba` to match your installed
+backend. Use the same profile for later analyses. A backend profile is required
+unless equivalent Nextflow environment settings are supplied separately.
 
-Locations are already configured:
+Setup prepares the enabled default tools for both DNA and RNA inputs. Do not
+supply a FASTA, sample prefix or input type to `--setup`. It downloads the
+required references/model bundles and creates the preparation environments.
+Analysis uses prepared assets; it does not download or build missing databases.
+
+Independent setup tasks can run concurrently within the available CPU/memory
+budget. A task may wait for resources even when it has no dependency on another
+tool. The viCAT viral and nonviral builds remain sequential.
 
 | Contents | Default location |
 | --- | --- |
-| Managed databases | `<installation>/databases/` |
-| Software/model bundles | `<installation>/tools/` |
-| Conda environments | `<installation>/.conda/` |
-| Setup metadata | `<outdir>/database_setup/` (`outdir` defaults to `results`) |
+| Databases | `<installation>/databases/` |
+| Other software bundles | `<installation>/tools/` |
+| Tool environments | `<installation>/.conda/` |
+| Setup metadata | `results/database_setup/` |
 
-Override `--dbdir` or `--tooldir` only when using another storage location.
-For an alternative Conda cache, set `conda.cacheDir` in your site config.
-Use the same asset configuration for setup and analysis.
-
-Conda is the default Nextflow environment backend; Mamba is optional. Process
-environments are stored in `<installation>/.conda/` unless explicitly overridden.
-See [Environment settings](usage.md#conda-mamba-and-micromamba). There is no
-custom environment manager or automatic manager installation.
+No directory overrides or separate report options are needed for a normal install.
 
 ## Include optional viCAT
 
-All default programs are enabled except viCAT. To prepare those defaults plus
-the viCAT viral and nonviral databases:
+viCAT is off by default. To prepare its references with the default tools:
 
 ```bash
-nextflow run visum_nextflow.nf --setup --run_vicat true
+nextflow run visum_nextflow.nf -profile conda --setup --run_vicat true
 ```
 
-Setup can download the approved MetaVR sources and packaged nonviral assembly
-selection automatically. The default viral build requests 8 threads and
-160 GB RAM, with a 96 GB DuckDB buffer setting and a 192 GB local scheduling
-budget. For a larger server, add `-profile vicat_build_high_power` to request
-32 build threads and 350 GB RAM within a 400 GB local budget. Both settings
-reuse valid databases. Full-input taxonomy parity passed on the default
-settings, and the complete fresh build remains to be validated.
-See [viCAT preparation](vicat-database-preparation.md) for resource details.
+Sources are acquired automatically. A viral build requests 8 CPUs and 160 GB RAM
+within a 192-GB local scheduling budget, plus substantial disk for sources and
+scratch data. The optional high-power profile requests larger resources:
 
-## Select tools and reuse existing assets
+```bash
+nextflow run visum_nextflow.nf -profile conda,vicat_build_high_power \
+  --setup --run_vicat true
+```
 
-Use the normal `--run_<tool>` switches in setup, for example
-`--run_virsorter2 false` to omit VirSorter2. If disabled during setup, prepare its
-assets before enabling it in analysis.
+That profile requests 32 build CPUs and 350 GB RAM within a 400-GB local budget.
+Use it only when those resources are available. These are allocation settings,
+not measured minimum requirements. Read [viCAT preparation](vicat-database-preparation.md)
+before building. Add `--run_vicat true` during analysis to use the references.
 
-To use an existing database outside the managed root, pass its per-tool path,
-such as `--genomad_db /shared/genomad/genomad_db` or
-`--vicat_db /shared/vicat/viral`. viCAT also needs `--vicat_nonviral_db`.
-The same paths must be available from every execution host, including cluster nodes.
+## Reuse completed assets
 
-Rerunning the setup command validates and reuses valid installations. You do not
-need a separate recovery launcher or `-resume` to reuse a completed database.
-Preparation checks still execute even with `-resume`; an invalid database is not
-silently overwritten. Interrupted work may be reused when its source/build
-identity matches. Keep the existing private build files until a failure is understood.
+Repeat the same setup command if setup was interrupted. Valid completed
+databases are checked and reused. Matching partial downloads/build checkpoints
+may be reused; keep their files until the failure is understood. `-resume`
+can be used for Nextflow task caching, but is not needed just to reuse a valid
+completed database. Preparation checks deliberately run again.
 
-## Updates are explicit
+A new viSUM installation may need to create environments or obtain software
+bundles even when all large databases already exist. Environment creation is
+not the same as rebuilding a database.
 
-Setup does not automatically replace a valid database with a newer release.
-VITAP and vCONTACT3 have explicit update options:
-`--vitap_update_database true` and `--vcontact3_update_database true`.
-Perform updates in setup, not analysis. For reproducibility, keep previously
-used references and use a new destination/release label for changed inputs.
-See [VITAP selection](vitap-database-lifecycle.md).
+For a shared database root with the managed layout:
 
-The ICTV rank table and reconciliation bundle shipped with viSUM are pinned
-separately. A VITAP or vCONTACT3 reference update does not automatically update
-that target taxonomy or its reconciliation bundle.
+```bash
+nextflow run visum_nextflow.nf -profile conda --setup \
+  --dbdir /shared/visum/databases
+```
 
-## What successful setup means
+Supply the same `--dbdir` to analysis. If sharing software/model bundles too,
+set `--tooldir /shared/visum/tools`. Per-tool paths such as `--genomad_db`
+or `--vicat_db` allow reuse of other layouts; viCAT also needs
+`--vicat_nonviral_db`. These paths must be readable on every execution node.
+Shared environments use Nextflow's optional `conda.cacheDir` setting;
+see [resource/configuration guidance](resources.md#optional-config-file-overrides).
 
-Setup checks required structure, identities and native readability where
-implemented. It is not proof that every reference is biologically correct or
-that all analysis runtimes work on a new machine. Run a small DNA/RNA analysis
-before committing a large dataset.
+Do not delete environments, change source pins, remove installation locks, or
+edit database receipts to force an incomplete setup to pass.
 
-TEsorter has no standalone database preparation task. Its packaged references
-are checked when its analysis environment runs. This warning alone is not a setup
-failure. viSUM imposes no task wall-time limits, but cluster queues may impose
-or require one. See [resources](resources.md) and [troubleshooting](troubleshooting.md).
+## Tool selection and updates
+
+Use `--run_<tool> false` to omit a tool from setup. Prepare its assets before
+enabling it in a later analysis. Check the command-line help for the exact names.
+
+Ordinary setup reuses valid installed references; it does not automatically
+replace them with the newest release. VITAP and vCONTACT3 have explicit setup
+update flags, `--vitap_update_database true` and
+`--vcontact3_update_database true`. See [VITAP selection](vitap-database-lifecycle.md).
+Keep the reference identities used for each analysis and never update assets
+under an active run. ICTV reconciliation is pinned separately.
+
+TEsorter has no separate database setup task. Its packaged references are checked
+when its analysis environment runs; the setup warning about this is expected.
+
+After successful setup, start with a small assembly before a large production
+dataset. Setup success verifies the implemented asset checks, not biological
+accuracy on your samples.

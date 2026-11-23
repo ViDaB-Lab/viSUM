@@ -2,6 +2,9 @@
 
 [Database setup](database-setup.md)
 
+Examples use the Conda backend; replace it with your installed Mamba/Micromamba
+profile as explained in [usage](usage.md#conda-mamba-and-micromamba).
+
 VITAP is enabled by default. Prepare its assets with the ordinary `--setup`
 command. On first installation, setup resolves the current ICTV VMR source and
 uses VITAP's preparation path, which may download additional required references.
@@ -19,7 +22,7 @@ During setup, supply a local workbook/CSV with `--vitap_vmr PATH`. A release lab
 can be inferred from the filename or supplied with `--vitap_db_label LABEL`:
 
 ```bash
-nextflow run visum_nextflow.nf --setup \
+nextflow run visum_nextflow.nf -profile conda --setup \
   --vitap_vmr /references/VMR-source.xlsx --vitap_db_label my-vmr-release
 ```
 
@@ -30,7 +33,7 @@ the contents of an ICTV release; pair it with the intended VMR.
 ## Check for an update
 
 ```bash
-nextflow run visum_nextflow.nf --setup --vitap_update_database true
+nextflow run visum_nextflow.nf -profile conda --setup --vitap_update_database true
 ```
 
 This resolves the supplied VMR, or ICTV's current endpoint if none was supplied.

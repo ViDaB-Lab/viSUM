@@ -1,0 +1,3 @@
+prefix,type,fasta
+dna_sample,dna,dna_contigs.fasta
+rna_sample,rna,rna_contigs.fasta

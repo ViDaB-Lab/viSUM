@@ -1,107 +1,83 @@
-# viCAT viral and nonviral databases
+# Prepare viCAT databases
 
 [Database setup](database-setup.md) · [Resources](resources.md)
 
-viCAT requires both a viral reference and a class-aware nonviral reference.
-Viral homology alone does not replace comparison against cellular, organellar
-and plasmid proteins. viCAT is optional; use `--run_vicat true` in both setup
-and analysis when you want its evidence.
+viCAT compares predicted proteins with both viral and class-aware nonviral
+references. It is optional and off by default. Use `--run_vicat true` during
+both setup and analysis when you want its evidence.
 
 ## Automatic preparation
 
-From the installation directory, after checking available resources:
+From the installation directory:
 
 ```bash
-nextflow run visum_nextflow.nf --setup --run_vicat true
+nextflow run visum_nextflow.nf -profile conda --setup --run_vicat true
 ```
 
-Default destinations are:
+Replace `conda` with your installed backend. You do not need to locate or
+supply MetaVR/NCBI input files for this automatic route.
 
-```text
-databases/vicat/metavr5/
-databases/vicat/nonviral_classaware_v1/
-```
+| Reference | Default destination |
+| --- | --- |
+| Viral | `databases/vicat/metavr5/` |
+| Nonviral | `databases/vicat/nonviral_classaware_v1/` |
 
-Setup downloads the approved sources when the destinations are absent, builds
-the two references sequentially, and validates them before use. Valid existing
-databases are reused without reconstruction. No prebuilt public viCAT database
-download is configured in this version.
+viCAT's viral and nonviral builds run sequentially. Valid completed databases
+are validated and reused. No public prebuilt viCAT download is configured in
+this version.
 
 ### Viral sources
 
-Setup automatically acquires the authors' `METAVR.faa.bgz` protein file and
-`METAVR_main_table.parquet` metadata from the MetaVR portal. The shipped manifest
-pins their sizes and SHA-256 checksums; users do not need the old browser-download
-filenames. Allow space for approximately 50 GB of compressed protein sources,
-1.09 GB of Parquet metadata, converted metadata, build scratch and the finished
-reference. Those source sizes are not estimates of the final database size.
+Setup downloads the checksum-pinned `METAVR.faa.bgz` proteins and
+`METAVR_main_table.parquet` metadata from the authors' portal. Allow space
+for approximately 50 GB of compressed proteins, 1.09 GB of metadata, converted
+metadata, build scratch and the final database. Source sizes are not final
+database size estimates.
 
-Interrupted transfers retain their saved prefix and validate HTTP identity
-before resuming. Completed sources are checksum-verified for reuse. Unknown or
-changed bytes are rejected, not silently substituted.
-
-The metadata is converted to the existing compact format and a pinned
-compatibility patch restores 1,409 vOTU assignments from the original reference
-snapshot. It does not change taxonomy/method fields or declare the portal's
-newer grouping incorrect. This preserves the selected reference identity.
-Sources/receipts remain under `metavr5.sources/` beside the database; completed
-database provenance records the inputs and patch identity.
+The source-preparation code applies the shipped compatibility patch to preserve
+the chosen frozen vOTU grouping. Download/source identities are recorded in
+receipts and completed database provenance. Matching interrupted transfers can
+resume; changed upstream bytes are rejected rather than silently substituted.
 
 ### Nonviral sources
 
-Setup uses the packaged list of **480 versioned RefSeq assemblies** to acquire
-proteins and feature tables automatically. A separate NCBI Datasets installation
-is not required. Downloads validate upstream checksums and record the exact
-acquired bytes. An unavailable assembly causes an error rather than being
-silently skipped or replaced by a later assembly version.
+Setup acquires proteins and feature tables for the packaged list of
+**480 versioned RefSeq assemblies**; a separate NCBI Datasets installation is
+not required. It validates upstream checksums and records the exact inputs.
+Unavailable assemblies cause an error instead of being silently skipped.
 
-References are classified into cellular chromosome, unplaced cellular, plasmid,
-plastid, mitochondrial and shared-nonviral groups. Each group is clustered
-separately at 90% protein identity and 80% bidirectional coverage. The builder
-requires all six groups to be represented. Source/receipt files remain under
-`<nonviral-destination>.build/sources`, and finished provenance records the
-selected assemblies and source fingerprints.
-
-A later download of the same assembly accession need not have identical
-annotation bytes. Record the finished database identity when reporting results.
+Reference groups distinguish cellular chromosome, unplaced cellular, plasmid,
+plastid, mitochondrial and shared-nonviral proteins. Sources and receipts are
+retained under the nonviral destination's build directory. Record the completed
+database identity when reporting results.
 
 ## Resources
 
-Viral viCAT setup defaults to 8 build threads and a 160 GB task RAM request
-within a 192 GB local scheduling budget. DuckDB uses a separate 96 GB buffer
-setting. For a larger server, select the high-resource profile:
+The default viral build requests 8 CPUs and 160 GB RAM within a 192-GB local
+budget. DuckDB's buffer setting is 96 GB; that is not a cap on total process RAM.
+Other build stages also need memory, and sources/scratch require ample disk.
+
+For a larger machine, this optional profile increases the allocation:
 
 ```bash
-nextflow run visum_nextflow.nf --setup --run_vicat true -profile vicat_build_high_power
+nextflow run visum_nextflow.nf -profile conda,vicat_build_high_power \
+  --setup --run_vicat true
 ```
 
-This profile requests 32 build threads and 350 GB RAM within a 32-CPU, 400 GB
-local scheduling budget. DuckDB follows the task memory request unless
-`--vicat_taxonomy_memory` is set explicitly. Both settings support explicit
-resource overrides. For HPC, use `-profile slurm` or combine it with
-`vicat_build_high_power` for the larger allocation.
+It requests 32 build CPUs and 350 GB RAM within a 400-GB local budget. Select it
+only when those resources are available. Overrides are
+`--vicat_build_cpus`, `--vicat_build_memory` and
+`--vicat_taxonomy_memory`. The nonviral build requests 16 CPUs/64 GB;
+the ordinary default CPU ceiling caps it at 8.
 
-Full-input taxonomy reconstruction with 8 threads/96GB DuckDB passed with
-**113.8 GiB peak RSS in about 2h 5m**. Every column and duplicate multiplicity
-in both taxonomy tables matched the original, as did all summary metrics.
-That validates this taxonomy setting, not an entire fresh installation or a
-minimum RAM requirement. Historical MMseqs stages exceeded 100 GiB. Complete
-fresh-build validation of the lower-memory preset remains pending; do not
-advertise support for 96-GB or 128-GB machines based on this result.
+These are configured allocations, not established minimum machine requirements.
+Reusing a prepared reference does not require its full build resources.
+For HPC, combine your backend with `slurm` and appropriate site settings;
+see [resources](resources.md#slurm).
 
-The nonviral build requests 16 CPUs/64 GB by default. The default CPU
-budget caps the allocation at 8. No build wall-time
-limit is imposed; queue policies still apply. Allow ample disk for DuckDB spill
-and the temporary uncompressed membership TSV. Membership export now uses a
-private named file before compression/validation, rather than `/dev/stdout`.
+## Use existing references
 
-Use of an already-built database does not require the full build allocation.
-Analysis has its own resource settings. See [resources](resources.md).
-
-## Use existing databases
-
-If both databases are already installed elsewhere, supply their paths during
-setup and analysis:
+To select completed references elsewhere, add these options to setup and analysis:
 
 ```text
 --run_vicat true
@@ -109,27 +85,27 @@ setup and analysis:
 --vicat_nonviral_db /shared/vicat/nonviral
 ```
 
-Prepared references are validated, not modified. A valid viral reference
-contains `IMGVR5_UViG_representatives.dmnd` and
-`IMGVR5_UViG.vicat_taxonomy_lookup.parquet`; the older development layout with
-`diamond/` and `taxonomy/` subdirectories is also accepted. Do not rename files
-or replace their provenance to make a different reference appear compatible.
+The viral reference must have the expected DIAMOND and taxonomy lookup files.
+Both the current flat database layout and the earlier layout with
+`diamond/`/`taxonomy/` subdirectories are accepted when valid.
+External references are checked, not modified. Do not rename files or replace
+provenance to make an incompatible reference pass.
 
-## Supply original local sources instead of downloading
+## Advanced: provide local source files
 
-The manual viral route accepts the original checksum-pinned protein and compact
-metadata pair. It does not accept the portal Parquet file as the compact input:
+The normal automatic route is recommended. To use the ORIGINAL frozen source
+pair instead of downloading, add:
 
 ```text
 --vicat_metavr_proteins /inputs/IMGVR5_UViG.faa.gz
 --vicat_metavr_metadata /inputs/IMGVR5_UViG.tsv.gz
 ```
 
-Do not also set `--vicat_db`. Set `--vicat_managed_db` only to override the build
-destination. Alternative source releases need deliberate identity changes and
-validation; do not change checksum pins just to bypass an error.
+These options take the original compact metadata format, not the portal's
+Parquet file. Do not also supply `--vicat_db`. Set `--vicat_managed_db`
+only if you want a different build destination.
 
-For local nonviral NCBI sources, supply these three options:
+For local nonviral NCBI sources, use:
 
 ```text
 --vicat_nonviral_manifest /inputs/assemblies.tsv
@@ -137,43 +113,33 @@ For local nonviral NCBI sources, supply these three options:
 --vicat_nonviral_metadata_root /inputs/feature_tables
 ```
 
-The tab-separated manifest requires `assembly_accession` and `cellular_group`.
-Expected local files are:
+The TSV manifest requires `assembly_accession` and `cellular_group`.
+Proteins must be at
+`<package_root>/ncbi_dataset/data/<assembly_accession>/protein.faa`, with
+feature tables at
+`<metadata_root>/<cellular_group>/<assembly_accession>/<assembly_accession>.feature_table.txt.gz`.
 
-```text
-<package_root>/ncbi_dataset/data/<assembly_accession>/protein.faa
-<metadata_root>/<cellular_group>/<assembly_accession>/<assembly_accession>.feature_table.txt.gz
-```
+Alternatively, `--vicat_nonviral_classified_dir` accepts the classifier's
+six class-named `.faa.gz` files plus
+`vicat_nonviral_reference_metadata.tsv.gz` and
+`vicat_nonviral_classification_summary.tsv`. Do not combine raw-source
+and preclassified inputs.
 
-Alternatively, set `--vicat_nonviral_classified_dir` to a directory containing
-the six class-named `.faa.gz` files, `vicat_nonviral_reference_metadata.tsv.gz`
-and `vicat_nonviral_classification_summary.tsv` in the classifier's format.
-Do not combine the raw-source and preclassified routes.
+`--vicat_metavr_auto_download false` and
+`--vicat_nonviral_auto_download false` disable their automatic source
+routes. They do not invalidate compatible completed databases.
 
-`--vicat_metavr_auto_download false` and `--vicat_nonviral_auto_download false`
-disable their respective automatic source routes. Existing completed databases
-remain usable; missing source files will not be fetched by those disabled routes.
+## Interrupted builds, updates and attribution
 
-## Interrupted builds and updates
+Rerun matching setup with the same sources, destination and settings. Keep
+downloads, build files, receipts and locks until a failure is understood.
+Build-code/resource changes can invalidate incomplete checkpoints; do not edit
+their fingerprints to force reuse.
 
-Rerun setup with the same sources, destination and settings. Managed installation
-locks prevent overlapping builders, and matching checkpoints may be reused.
-Do not remove installation markers or incomplete data just to bypass validation.
-Keep failed logs and build files for diagnosis.
+For a changed reference release, use a new destination and retain the old
+database for reproducibility. Do not replace assets used by an active run.
+See [troubleshooting](troubleshooting.md).
 
-Builder code, thread and memory changes can invalidate an incomplete build's
-checkpoint fingerprint. Do not edit that fingerprint to force reuse or replace
-code beneath an active builder. Finish the original build with its original
-installation/settings, or use a separate new build destination. Valid completed
-databases are still reused without rebuilding when selecting the smaller preset.
-
-Use new destination paths to build changed references. A source option is not
-an instruction to overwrite a completed database. Keep versioned databases for
-analyses that must remain reproducible. See [troubleshooting](troubleshooting.md).
-
-## Attribution
-
-Cite MetaVR and the selected nonviral sources in addition to viSUM and the
-underlying tools. Public source access is not a blanket redistribution license;
-verify applicable terms before hosting a derived reference bundle. This software
-archive does not redistribute the large databases.
+Cite MetaVR, the selected nonviral source resources and the tools used. Source
+access does not establish permission to redistribute derived databases; check
+their terms before publishing a prebuilt bundle.

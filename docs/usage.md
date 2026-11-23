@@ -1,15 +1,58 @@
-# Install and use viSUM
+# Install and run viSUM
 
-[Documentation](README.md) · [Setup](database-setup.md) · [Outputs](reporting-bundle.md)
+[Documentation](README.md) · [Database setup](database-setup.md) · [Resources](resources.md) · [Results](interpretation.md)
 
-## Requirements and installation
+This guide takes you from a new installation to your first result. Commands
+below are run in a Linux terminal. Replace example paths such as
+/data/assembly.fasta with your own paths; do not type them unchanged.
 
-Use Linux with Java, Nextflow and a supported package manager available on
-`PATH`. viSUM uses Nextflow to create each tool's Conda environment. Native Windows execution is
-not supported by this release's validation. The development runtime is Nextflow
-26.04.6; use that version when reproducing the tested configuration.
+## 1. Check the prerequisites
 
-Clone the beta.2 candidate branch:
+You need Linux, Git, Bash, Java 17 or later supported by your Nextflow version,
+Nextflow, and one environment backend from the table below. You do not need to
+install every analysis program yourself: Nextflow creates its environments.
+Current Linux backend checks used Nextflow 26.10.5.
+
+Check the basic commands:
+
+```bash
+git --version
+java -version
+nextflow -version
+```
+
+If a command is missing, install it or load your cluster's software module first.
+See the [Nextflow installation guide](https://www.nextflow.io/docs/stable/install.html).
+Internet access and substantial free disk space are needed for first-time setup.
+Use an installation location you can write to and keep it in place afterward.
+
+## Conda, Mamba and Micromamba
+
+Choose the profile matching the package manager already installed on your
+machine. **Choose one backend; do not combine these three profiles.**
+
+| You have | Add to setup and analysis commands | Check it works |
+| --- | --- | --- |
+| Conda | `-profile conda` | `bash -c 'conda --version'` |
+| Mamba with Conda | `-profile mamba` | `bash -c 'mamba --version && conda --version'` |
+| Micromamba | `-profile micromamba` | `bash -c 'micromamba --version'` |
+
+All examples below use `-profile conda`. Replace `conda` with `mamba` or
+`micromamba` if that is your backend. viSUM does not automatically detect
+which manager you have. Without a backend profile or equivalent explicit
+Nextflow configuration, managed environments are not enabled.
+
+Nextflow handles environment creation, activation and reuse. Environments live
+in `<viSUM installation>/.conda/`, regardless of where an analysis is launched.
+Environment creation messages on a new installation are expected. Some tools
+share a recipe between setup and analysis; others have different build/runtime
+requirements and use separate environments. Do not delete an environment in use.
+
+VirSorter2's environment supplies its internal Snakemake dependencies, including
+its internal Conda/Mamba tools. A user selecting the Micromamba backend does not
+also need to install those internal managers manually.
+
+## 2. Get viSUM
 
 ```bash
 git clone --branch dev/beta.2-release https://github.com/ViDaB-Lab/viSUM.git
@@ -17,113 +60,86 @@ cd viSUM
 nextflow run visum_nextflow.nf --help
 ```
 
-This is a development branch, not a published beta.2 tag. Keep the installation
-in a stable directory with enough disk space for references and environments.
-The repository supplies the setup/analysis code, pinned reference inputs and
-user documentation; large databases and tool environments are prepared locally.
+This is the beta.2 development branch, not a fixed release tag. Record the code
+version for your analysis with `git rev-parse HEAD`. Do not update the
+installation while a setup or analysis is running.
 
-## Conda, Mamba and Micromamba
-
-viSUM uses Nextflow's native Conda support. Nextflow creates, activates and
-reuses the process environments; viSUM does not install a package manager,
-modify the base environment or edit shell startup files. The default is:
-
-```groovy
-conda.enabled = true
-conda.useMamba = false
-conda.cacheDir = "${projectDir}/.conda"
-```
-
-Created environments live in `<installation>/.conda/env-<hash>/`, even when
-launched from another analysis directory. A site `conda.cacheDir` override is
-respected. The package manager itself and its package-download cache may live
-elsewhere; `conda.cacheDir` controls the process environment prefixes only.
-
-To check that Conda is visible from the noninteractive shell Nextflow uses:
+## 3. Prepare databases once
 
 ```bash
-bash -c 'command -v conda && conda --version'
+nextflow run visum_nextflow.nf -profile conda --setup
 ```
 
-If this fails, make the installed Conda executable available on the launch
-`PATH` or load the appropriate site module. An interactive alias alone is not
-sufficient. Nextflow will report environment-creation/activation failures and
-the environment prefix in its logs; no custom backend auto-detection is used.
+Setup downloads/prepares the enabled default tools, including DNA- and
+RNA-specific assets. It does not analyze sequences. Independent setup tasks
+can run concurrently when resources allow. The two viCAT builds stay sequential.
 
-To select a different backend, add its settings to `site.config` and pass
-`-c site.config` to both setup and analysis.
+| What is stored | Default directory |
+| --- | --- |
+| Databases | `databases/` inside the viSUM installation |
+| Other software bundles (for example DeepMicroClass2) | `tools/` inside the installation |
+| Nextflow-managed environments | `.conda/` inside the installation |
+| Setup metadata | `results/database_setup/` |
 
-| Backend | `conda.useMamba` | `conda.useMicromamba` | Commands required on `PATH` |
-| --- | --- | --- | --- |
-| Conda (default) | `false` | `false` | `conda` |
-| Mamba | `true` | `false` | `mamba` for creation and `conda` for activation |
-| Micromamba | `false` | `true` | `micromamba` |
+Deep6 and VirBot bundles live under database subfolders. Keep the generated
+layout; you do not need to supply these paths for a normal installation.
 
-For example, check Micromamba with `bash -c 'micromamba --version'`. For
-Mamba mode, check `bash -c 'mamba --version && conda --version'`.
-
-VirSorter2 uses the same pinned environment during database setup and analysis.
-That environment supplies Conda and Mamba for VirSorter2's internal Snakemake
-workflow independently of the backend Nextflow uses.
-
-On HPC, executables and shared environment paths must be available from the
-relevant launch/compute nodes. Keep the same site configuration for setup and
-analysis. No changes to global Conda solver/channel settings are required by viSUM.
-
-## Prepare databases once
+**viCAT is optional and off by default.** To include its viral and nonviral
+references, use this setup command instead:
 
 ```bash
-nextflow run visum_nextflow.nf --setup
+nextflow run visum_nextflow.nf -profile conda --setup --run_vicat true
 ```
 
-This prepares the enabled default programs, including DNA- and RNA-specific
-assets. It does not analyze samples. Databases default to the installation's
-`databases/`, software/model bundles to `tools/`, and Conda environments to
-`.conda/`. No directory overrides are necessary for those defaults.
+Building viCAT references needs substantially more RAM and disk than ordinary
+setup. Its default viral build requests 160 GB RAM within a 192-GB local
+scheduling budget. Read [viCAT preparation](vicat-database-preparation.md)
+before starting it. No additional source files are required for automatic setup.
 
-viCAT is off by default. To prepare its references too, see the large-build
-resource warning in [viCAT setup](vicat-database-preparation.md), then use:
+Wait for successful setup before starting analysis. Repeating the same setup
+command reuses valid completed databases; it is not a request to download or
+rebuild everything. See [setup and reuse](database-setup.md) for shared or
+previously installed databases.
+
+## 4. Run one sample
+
+Input must be an **assembled nucleotide FASTA**, not raw sequencing reads or a
+protein FASTA. Each record needs a unique ID (the first word after `>`).
+Start the sample prefix with a letter or number; subsequent characters may
+also include periods, underscores or hyphens. Do not use spaces in the prefix.
+Quote file paths that contain spaces.
+
+For an assembled metagenome or other DNA assembly:
 
 ```bash
-nextflow run visum_nextflow.nf --setup --run_vicat true
+nextflow run visum_nextflow.nf -profile conda \
+  --input /data/assembly.fasta --prefix sample01 --type dna \
+  --outdir results
 ```
 
-On a larger server, add `-profile vicat_build_high_power` for a larger build
-allocation. Use the same enabled tools and database paths during setup and analysis.
-Existing valid databases are reused. Analysis does not download, build or
-automatically update databases. TEsorter has no separate database setup task;
-its packaged references are used when its analysis environment is created.
-
-## Run a single sample
-
-Input must be an assembled nucleotide FASTA, not raw reads. Use `dna` for DNA
-assemblies and `rna` for transcript assemblies. RNA mode can detect evidence of
-DNA and RNA viruses represented in the transcripts.
+For assembled RNA/transcript sequences:
 
 ```bash
-nextflow run visum_nextflow.nf \
-  --input /data/contigs.fasta --prefix sample01 --type dna \
-  --outdir results/sample01
+nextflow run visum_nextflow.nf -profile conda \
+  --input /data/transcripts.fasta --prefix rna01 --type rna \
+  --outdir results_rna
 ```
 
-For RNA, change `--type dna` to `--type rna`. Sample prefixes may contain letters,
-numbers, periods, underscores and hyphens. Use unique prefixes in a batch.
-FASTA headers and sequences must be nonempty. The first whitespace-delimited
-header token is retained as the original ID; viSUM assigns its own unique
-normalized IDs. Use unique original IDs to keep downstream label matching clear.
+The type describes your assembly: use `rna` for transcripts even when they
+might represent DNA viruses. viSUM selects the appropriate tools for that route.
 
-Enable prepared viCAT references during analysis with `--run_vicat true`.
-Disable any unwanted program with its `--run_<tool> false` flag; its evidence
-will then be absent from the final integration.
+If viCAT was prepared and you want its evidence, add `--run_vicat true` to
+the analysis command too. Database setup and sample analysis are separate;
+analysis does not build or download missing databases.
 
-Nextflow uses the shipped `nextflow.config` and `visum.config` automatically.
-The optional `bash ./visum ...` command forwards arguments to the same workflow;
-it is not a separate installation or resume system.
+Nextflow automatically reads `nextflow.config`, which includes `visum.config`.
+The defaults schedule up to 8 CPUs and 64 GB locally. See [resources](resources.md)
+to choose a budget and per-program CPU requests appropriate for your machine.
 
-## Run several samples
+## 5. Run several samples together
 
-Create a comma-separated `samples.csv` with the header shown below. FASTA paths
-are resolved against `--indir`:
+Create `samples.csv` with exactly these column names. An editable example is
+included as [example-samples.csv](example-samples.csv).
 
 ```csv
 prefix,type,fasta
@@ -131,89 +147,112 @@ dna_sample,dna,dna_contigs.fasta
 rna_sample,rna,rna_contigs.fasta
 ```
 
+For this example, put both FASTAs in `/data/assemblies/`, then run:
+
 ```bash
-nextflow run visum_nextflow.nf \
+nextflow run visum_nextflow.nf -profile conda \
   --prefix_many samples.csv --indir /data/assemblies \
-  --outdir results/batch01
+  --outdir results_batch
 ```
 
-Do not combine single-sample input options with batch input options. The
-read-only preflight checks sample rows, duplicate prefixes, missing/empty input
-files and required assets. FASTA contents are checked during normalization.
+Each row is one sample. Relative FASTA paths are resolved against `--indir`.
+Use a unique prefix for every row. You can mix DNA and RNA samples. Do not add
+`--input`, `--prefix` or `--type` when using the CSV batch interface.
+Nextflow schedules samples/tools as their inputs and resources become available.
 
-## Resume an interrupted analysis
+## 6. Find your results
 
-Repeat the original analysis command from its original launch directory,
-adding `-resume`:
+For the DNA single-sample example, start here:
+
+```text
+results/sample01_results/viharmony/
+  sample01.viral_candidates.summary.tsv
+  sample01.viral_candidates.fasta
+  sample01.taxonomy.tsv
+```
+
+The viral FASTA contains both retained and provisional candidates. Read
+`candidate_status` in the summary to distinguish them. It is a set of
+candidate sequences, not a count of distinct confirmed viruses.
+
+TE candidates have separate FASTA/summary files in `TE_candidates/`.
+CheckV details are in `quality/`, vCONTACT3 context in `groups/`, and
+review tables in `review/`. Detailed evidence stays in `audit/`.
+Per-program outputs are alongside `viharmony/` in the sample directory.
+
+Nextflow automatically writes the trace, HTML report and timeline to
+`<outdir>/reports/`. No extra report-path options are needed.
+See [interpretation](interpretation.md) and the [file reference](reporting-bundle.md).
+
+## 7. Resume an interrupted analysis
+
+Return to the **original launch directory** and repeat the same command with
+`-resume` added:
 
 ```bash
-nextflow run visum_nextflow.nf \
-  --input /data/contigs.fasta --prefix sample01 --type dna \
-  --outdir results/sample01 -resume
+nextflow run visum_nextflow.nf -profile conda \
+  --input /data/assembly.fasta --prefix sample01 --type dna \
+  --outdir results -resume
 ```
 
-Preserve both `.nextflow/` in the launch directory and the task `work/` directory
-(or the path selected with `-work-dir`). Results alone are not a resumable cache.
-Keep inputs, references and settings stable; Nextflow decides which completed
-tasks can be reused.
+For a batch, repeat the original CSV command with `-resume`. Keep the same
+backend, database paths and resource overrides. Preserve the launch directory's
+`.nextflow/` and the task `work/` directory (or your chosen `-work-dir`).
+Results alone are not a resumable cache. Do not delete work files to fix a failure.
 
-If you have launched multiple runs or setup commands from that directory,
-select the intended analysis explicitly:
+If you launched several runs from that directory, use `nextflow log` to find
+the intended run, then use `-resume RUN_NAME` instead of plain `-resume`.
+Nextflow reuses eligible completed tasks; changing inputs, references or settings
+can cause affected tasks to run again.
+
+## Options you will use most often
+
+| Option | Meaning |
+| --- | --- |
+| `-profile conda` | Choose the environment backend; alternatives are `mamba` and `micromamba`. |
+| `--input`, `--prefix`, `--type` | One sample's FASTA, output ID and DNA/RNA route. |
+| `--prefix_many`, `--indir` | CSV batch and its FASTA directory. |
+| `--outdir` | Result directory; default `results`. |
+| `--run_vicat true` | Include prepared viCAT references and evidence. |
+| `--max_cpus`, `--max_memory` | Local scheduling budget; per-tool settings are separate. |
+| `--harmonizer_cpus` | viHARMONY candidate workers; default 1. |
+| `--harmonizer_max_rank` | Deepest reported taxonomy rank; default `family`. |
+| `--harmonizer_audit full` | Keep additional detailed audits; needs more disk. |
+| `-resume` | Reuse eligible work from a previous run. |
+| `--help` | Print the option reference without starting an analysis. |
+
+A single hyphen identifies a Nextflow option (`-profile`, `-resume`,
+`-work-dir`, `-params-file`); two identify a viSUM parameter
+(`--input`, `--type`, `--max_cpus`).
+
+## Advanced: separate run folders and saved parameters
+
+You may launch viSUM by its absolute path from a new analysis directory:
 
 ```bash
-nextflow log
-# Repeat the analysis command with: -resume RUN_NAME
+mkdir -p /data/visum_runs/run01
+cd /data/visum_runs/run01
+nextflow run /opt/viSUM/visum_nextflow.nf -profile conda \
+  --input /data/assembly.fasta --prefix sample01 --type dna \
+  --outdir results
 ```
 
-You may launch a workflow by its absolute path from a dedicated analysis
-directory, for example `nextflow run /opt/viSUM/visum_nextflow.nf ...`. This keeps
-each analysis's history and work separate. Do not change the installation used
-by an active run. Start a new work/output directory when upgrading versions;
-cross-version reuse of beta.1 task caches has not been established.
+Databases, software bundles and environments still default to the installation;
+history, task work and the example results are local to the launch directory.
 
-## Set resources or use a shared installation
-
-Defaults are an 8-CPU/64-GB local scheduling budget. Override them only when
-needed, for example `--max_cpus 16 --max_memory '128 GB'`. Each tool still has
-its own request; a smaller budget does not make a large task fit.
-
-For parallel viHARMONY, add `--harmonizer_cpus 8` when that CPU budget is
-available. Its default memory request is 32 GB and does not automatically scale
-with workers; large inputs may need more memory. See [resource settings and
-SLURM examples](resources.md).
-
-For shared assets, set `--dbdir /shared/visum/databases` and, if needed,
-`--tooldir /shared/visum/tools`. Conda cache location is a separate
-`conda.cacheDir` setting in a site configuration. Supply the same site config
-with `-c /path/site.config` for setup and analysis. These are optional overrides,
-not required arguments.
-
-You can also keep analysis parameters in a JSON file; copy and edit
-[example-analysis.json](example-analysis.json), then run:
+For many parameters, copy/edit [example-analysis.json](example-analysis.json):
 
 ```bash
-nextflow run visum_nextflow.nf -params-file /data/sample01.json
+nextflow run visum_nextflow.nf -profile conda \
+  -params-file /data/sample01.json
 ```
 
-## Read the results
+A parameter JSON does not select an environment backend: keep `-profile`.
+For SLURM, shared assets, or config-file overrides, see [resources](resources.md).
 
-For the single-sample example, final files are under
-`results/sample01/sample01_results/viharmony/`. Tool-specific raw/standardized
-outputs remain alongside `viharmony/` in the sample result directory.
+## If something fails
 
-Start with `<sample>.viral_candidates.summary.tsv` and its matching FASTA, then
-use `<sample>.taxonomy.tsv` for a rank-separated taxonomy table. Retained and
-provisional candidates are distinguished by `candidate_status`; the FASTA
-contains both. TE candidates are separate, and review files contain tables only.
-
-See [interpreting results](interpretation.md) for the biological meaning of the
-labels and [reporting bundle](reporting-bundle.md) for folders and exact columns.
-Run reports and trace are under `<outdir>/reports/`; you do not need to supply
-custom `-with-trace` or `-with-report` paths for the configured reports.
-
-## Get help
-
-Run `nextflow run visum_nextflow.nf --help`, consult
-[troubleshooting](troubleshooting.md), or report an issue with the version,
-redacted command, relevant task logs and expected behavior. Do not include
-confidential sequences or credentials.
+Start with [troubleshooting](troubleshooting.md). Preserve the error message,
+`.nextflow.log` (or your explicit `-log` file), the trace, and the failed
+task's `.command.*` files. Do not change a running installation or rebuild
+databases just because a task failed.
