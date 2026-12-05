@@ -14,19 +14,23 @@ process RUN_VIRSORTER2 {
     input:
     tuple val(prefix), val(type), path(normalized_fasta), path(header_map)
     path virsorter2_db
+    val provirus_enabled
 
     output:
     tuple val(prefix),
           val(type),
           path("${prefix}.virsorter2"),
           path("${prefix}.virsorter2_final-viral-score.tsv"),
-          path("${prefix}.virsorter2_final-viral-boundary.tsv"),
           path("${prefix}.virsorter2_final-viral-combined.fasta"),
           path("${prefix}.virsorter2_run_metadata.tsv"),
           emit: results
+    path "${prefix}.virsorter2_final-viral-boundary.tsv",
+         optional: true,
+         emit: boundaries
 
     script:
     def groups = type == 'rna' ? params.vs2_groups_rna : params.vs2_groups_dna
+    def provirusOption = provirus_enabled ? '' : '--provirus-off'
 
     """
     set -euo pipefail
@@ -45,7 +49,7 @@ process RUN_VIRSORTER2 {
         --include-groups "${groups}" \
         --min-length ${params.vs2_min_length} \
         --min-score ${params.vs2_min_score} \
-        --keep-original-seq \
+        --keep-original-seq ${provirusOption} \
         -j ${task.cpus} \
         all
 
@@ -53,7 +57,7 @@ process RUN_VIRSORTER2 {
     BOUNDARY_FILE="${prefix}.virsorter2/final-viral-boundary.tsv"
     FASTA_FILE="${prefix}.virsorter2/final-viral-combined.fa"
 
-    for expected_file in "\$SCORE_FILE" "\$BOUNDARY_FILE" "\$FASTA_FILE"; do
+    for expected_file in "\$SCORE_FILE" "\$FASTA_FILE"; do
         if [[ ! -f "\$expected_file" ]]; then
             echo "ERROR: VirSorter2 completed without expected output: \$expected_file" >&2
             exit 1
@@ -61,7 +65,9 @@ process RUN_VIRSORTER2 {
     done
 
     cp "\$SCORE_FILE" "${prefix}.virsorter2_final-viral-score.tsv"
-    cp "\$BOUNDARY_FILE" "${prefix}.virsorter2_final-viral-boundary.tsv"
+    if [[ "${provirus_enabled}" == true ]]; then
+        cp "\$BOUNDARY_FILE" "${prefix}.virsorter2_final-viral-boundary.tsv"
+    fi
     cp "\$FASTA_FILE" "${prefix}.virsorter2_final-viral-combined.fasta"
 
     VIRUS_CALL_COUNT=\$(awk 'NR > 1 { count++ } END { print count + 0 }' \
@@ -80,9 +86,9 @@ process RUN_VIRSORTER2 {
         VIRSORTER2_VERSION='unknown'
     fi
 
-    printf 'sample_id\tinput_type\tinput_fasta\tvirsorter2_version\tdatabase_path\tclassifier_groups\tmin_length\tmin_score\tkeep_original_sequence\tthreads\trun_status\tvirus_call_count\n' \
+    printf 'sample_id\tinput_type\tinput_fasta\tvirsorter2_version\tdatabase_path\tclassifier_groups\tmin_length\tmin_score\tkeep_original_sequence\tthreads\trun_status\tvirus_call_count\tprovirus_enabled\n' \
         > "${prefix}.virsorter2_run_metadata.tsv"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
         "${prefix}" \
         "${type}" \
         "${normalized_fasta.name}" \
@@ -95,6 +101,7 @@ process RUN_VIRSORTER2 {
         "${task.cpus}" \
         "\$RUN_STATUS" \
         "\$VIRUS_CALL_COUNT" \
+        "${provirus_enabled}" \
         >> "${prefix}.virsorter2_run_metadata.tsv"
     """
 }

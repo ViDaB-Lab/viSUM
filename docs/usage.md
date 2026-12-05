@@ -214,6 +214,7 @@ can cause affected tasks to run again.
 | `--prefix_many`, `--indir` | CSV batch and its FASTA directory. |
 | `--outdir` | Result directory; default `results`. |
 | `--run_vicat true` | Include prepared viCAT references and evidence. |
+| `--virsorter2_provirus true` | Also search for viral regions within contigs and refine VirSorter2 boundaries. |
 | `--max_cpus`, `--max_memory` | Local scheduling budget; per-tool settings are separate. |
 | `--harmonizer_cpus` | viHARMONY candidate workers; default 1. |
 | `--harmonizer_max_rank` | Deepest reported taxonomy rank; default `family`. |
@@ -224,6 +225,11 @@ can cause affected tasks to run again.
 A single hyphen identifies a Nextflow option (`-profile`, `-resume`,
 `-work-dir`, `-params-file`); two identify a viSUM parameter
 (`--input`, `--type`, `--max_cpus`).
+
+VirSorter2 runs in whole-contig mode by default. Add
+`--virsorter2_provirus true` to your analysis command to search for embedded
+viral regions and refine VirSorter2 boundaries. This adds runtime and can
+change candidate scores and coordinates.
 
 ## Advanced: separate run folders and saved parameters
 

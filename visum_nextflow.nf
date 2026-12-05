@@ -286,6 +286,8 @@ COMMON ANALYSIS OPTIONS
   --genomad_splits INT              0 is fastest; increase to lower memory [0].
   --vs2_min_length INT              VirSorter2 minimum length [1500].
   --vs2_min_score FLOAT             VirSorter2 minimum score [0.5].
+  --virsorter2_provirus BOOL         Search for viral regions and refine their
+                                    boundaries in VirSorter2 [false].
   --ct3_minlen_circ INT             CT3 circular minimum length [1000].
   --ct3_circ_minhall INT            CT3 circular hallmark minimum [1].
   --ct3_minlen_linear INT           CT3 linear minimum length [1000].
@@ -556,6 +558,9 @@ workflow {
         '--genomad_score_calibration'
     )
     def runVirsorter2 = parseBooleanParameter(params.run_virsorter2, '--run_virsorter2')
+    def virsorter2Provirus = parseBooleanParameter(
+        params.virsorter2_provirus, '--virsorter2_provirus'
+    )
     def runCenotetaker3 = parseBooleanParameter(params.run_cenotetaker3, '--run_cenotetaker3')
     def runDeep6 = parseBooleanParameter(params.run_deep6, '--run_deep6')
     def runVirbot = parseBooleanParameter(params.run_virbot, '--run_virbot')
@@ -786,17 +791,18 @@ workflow {
 
         RUN_VIRSORTER2(
             NORMALIZE_FASTA.out.normalized_records,
-            ch_virsorter2_database
+            ch_virsorter2_database,
+            virsorter2Provirus
         )
 
         viewChannel(showChannelMessages, RUN_VIRSORTER2.out.results) {
-            prefix, type, review, score, boundary, viralFasta, metadata ->
+            prefix, type, review, score, viralFasta, metadata ->
                 "VIRSORTER2 sample=${prefix} type=${type} score=${score.name} output=${review.name}"
         }
 
         ch_virsorter2_for_standardizer = RUN_VIRSORTER2.out.results.map {
-            prefix, type, review, score, boundary, viralFasta, metadata ->
-                tuple(prefix, type, score, boundary, viralFasta, metadata)
+            prefix, type, review, score, viralFasta, metadata ->
+                tuple(prefix, type, score, review, viralFasta, metadata)
         }
 
         ch_virsorter2_standardizer_input = ch_virsorter2_for_standardizer

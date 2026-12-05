@@ -11,7 +11,7 @@ process STANDARDIZE_VIRSORTER2 {
     tuple val(prefix),
           val(type),
           path(score_table),
-          path(boundary_table),
+          path(virsorter2_dir),
           path(viral_fasta),
           path(run_metadata),
           path(normalized_fasta),
@@ -29,12 +29,16 @@ process STANDARDIZE_VIRSORTER2 {
     script:
     """
     # Adapter policy v1.2: preserve unscored lt2gene calls as review-only evidence.
+    boundary_file="${virsorter2_dir}/final-viral-boundary.tsv"
+    boundary_args=()
+    if [[ -f "\$boundary_file" ]]; then
+        boundary_args=(--boundary-table "\$boundary_file")
+    fi
     python3 "${projectDir}/bin/standardize_virsorter2.py" \
         --sample-id "${prefix}" \
         --input-type "${type}" \
         --header-map "${header_map}" \
-        --score-table "${score_table}" \
-        --boundary-table "${boundary_table}" \
+        --score-table "${score_table}" "\${boundary_args[@]}" \
         --viral-fasta "${viral_fasta}" \
         --run-metadata "${run_metadata}" \
         --normalized-fasta "${normalized_fasta}" \

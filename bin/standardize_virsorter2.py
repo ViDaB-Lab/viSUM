@@ -66,7 +66,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--input-type", required=True, choices=("dna", "rna"))
     parser.add_argument("--header-map", required=True, type=Path)
     parser.add_argument("--score-table", required=True, type=Path)
-    parser.add_argument("--boundary-table", required=True, type=Path)
+    parser.add_argument("--boundary-table", type=Path)
     parser.add_argument("--run-metadata", required=True, type=Path)
     parser.add_argument("--normalized-fasta", type=Path)
     parser.add_argument("--viral-fasta", type=Path)
@@ -285,9 +285,10 @@ def boundary_fields(
     hallmark_count: int,
     boundary: dict[str, str] | None,
     parent_length: int,
+    provirus_enabled: bool = True,
 ) -> dict[str, str]:
     if boundary is None:
-        if call_type != "lt2gene":
+        if provirus_enabled and call_type != "lt2gene":
             raise ValueError(f"Missing VirSorter2 boundary row for {sequence_id}")
         return {"coordinates": "", "topology": "", "n_genes": "",
                 "boundary_status": "no_native_boundary", "native_coordinates": ""}
@@ -362,6 +363,16 @@ def main() -> None:
     metadata = load_run_metadata(
         args.run_metadata, args.sample_id, args.input_type
     )
+    # Older runs always used provirus mode.
+    provirus_value = metadata.get("provirus_enabled", "true")
+    if provirus_value not in {"true", "false"}:
+        raise ValueError(f"Invalid VirSorter2 provirus_enabled value: {provirus_value!r}")
+    provirus_enabled = provirus_value == "true"
+    if provirus_enabled != (args.boundary_table is not None):
+        raise ValueError(
+            "VirSorter2 requires a boundary table in provirus mode and "
+            "expects no boundary table in whole-contig mode"
+        )
     groups = [group.strip() for group in metadata["classifier_groups"].split(",")]
     min_score, _ = parse_score(metadata["min_score"], "minimum score", args.sample_id)
 
@@ -373,8 +384,10 @@ def main() -> None:
             f"{sorted(missing_group_columns)}"
         )
 
-    _, boundary_rows = read_tsv(args.boundary_table, BOUNDARY_REQUIRED)
     score_records = unique_rows(score_rows, "seqname", "VirSorter2 score table")
+    boundary_rows = []
+    if args.boundary_table is not None:
+        _, boundary_rows = read_tsv(args.boundary_table, BOUNDARY_REQUIRED)
     boundary_records = unique_rows(
         boundary_rows, "seqname_new", "VirSorter2 boundary table"
     )
@@ -396,6 +409,8 @@ def main() -> None:
     boundary_audit_rows: list[dict[str, str]] = []
     for sequence_id, row in score_records.items():
         parent_id, call_type, record_type = parse_prediction_id(sequence_id)
+        if not provirus_enabled and call_type == "partial":
+            raise ValueError(f"Unexpected partial call in whole-contig mode: {sequence_id}")
         if parent_id not in header_records:
             raise ValueError(f"VirSorter2 parent is absent from header map: {parent_id}")
 
@@ -442,6 +457,7 @@ def main() -> None:
             hallmark_count,
             boundary_records.get(sequence_id),
             parent_length,
+            provirus_enabled,
         )
         if region["boundary_status"] == "circular_full_boundary_unresolved":
             boundary_audit_rows.append({
