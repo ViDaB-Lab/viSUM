@@ -9,8 +9,10 @@ process RUN_DEEP6 {
     time params.deep6_time
 
     // Referenced task.ext values keep helper changes in Nextflow's task cache key.
-    ext deep6_selector_digest: {
-        def source = file("${projectDir}/bin/prepare_deep6_predictor.py").text.getBytes('UTF-8')
+    ext deep6_helpers_digest: {
+        def source = ['prepare_deep6_predictor.py', 'run_deep6_workers.py']
+            .collect { name -> file("${projectDir}/bin/${name}").text }
+            .join('\n').getBytes('UTF-8')
         java.security.MessageDigest.getInstance('SHA-256').digest(source).encodeHex().toString()
     }
 
@@ -34,7 +36,7 @@ process RUN_DEEP6 {
     script:
     """
     set -euo pipefail
-    # Exact-length selector source: ${task.ext.deep6_selector_digest}
+    # Deep6 helper source: ${task.ext.deep6_helpers_digest}
 
     if [[ "${type}" != 'rna' ]]; then
         echo "ERROR: Deep6 received non-RNA sample '${prefix}' with type '${type}'." >&2
@@ -49,25 +51,19 @@ process RUN_DEEP6 {
 
     mkdir -p "\$RAW_DIRECTORY"
 
-    export CUDA_VISIBLE_DEVICES='-1'
-    export OMP_NUM_THREADS="${task.cpus}"
-    export MKL_NUM_THREADS="${task.cpus}"
-    export OPENBLAS_NUM_THREADS="${task.cpus}"
-    export NUMEXPR_NUM_THREADS="${task.cpus}"
-    export TF_NUM_INTRAOP_THREADS="${task.cpus}"
-    export TF_NUM_INTEROP_THREADS='1'
-
     python "${projectDir}/bin/prepare_deep6_predictor.py" \
         --installation "${deep6_installation}" \
         --models "${deep6_models}" \
         --output-dir deep6_runtime \
         --report "${prefix}.deep6_model_selection.json"
 
-    if ! python deep6_runtime/deep6.py \
-        -i "${normalized_fasta}" \
-        -l ${params.deep6_minlen} \
-        -m "${deep6_models}" \
-        -o "\$RAW_DIRECTORY" \
+    if ! python "${projectDir}/bin/run_deep6_workers.py" \
+        --predictor deep6_runtime/deep6.py \
+        --input "${normalized_fasta}" \
+        --minimum-length ${params.deep6_minlen} \
+        --models "${deep6_models}" \
+        --output-dir "\$RAW_DIRECTORY" \
+        --workers "${task.cpus}" \
         > "\$LOG_FILE" 2>&1; then
         echo "ERROR: Deep6 prediction failed for sample '${prefix}'." >&2
         echo "Last 50 lines of \$LOG_FILE:" >&2
@@ -100,11 +96,11 @@ process RUN_DEEP6 {
     )
     [[ -n "\$DEEP6_REVISION" ]] || DEEP6_REVISION='unknown'
 
-    printf 'sample_id\tinput_type\tminimum_length\tprediction_count\tthreads\tdeep6_version\tdeep6_revision\traw_score_file\n' \
+    printf 'sample_id\tinput_type\tminimum_length\tprediction_count\tthreads\tdeep6_version\tdeep6_revision\traw_score_file\tworkers_requested\n' \
         > "\$METADATA_FILE"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
         "${prefix}" "${type}" "${params.deep6_minlen}" "\$PREDICTION_COUNT" \
-        "${task.cpus}" '1' "\$DEEP6_REVISION" "\$FINAL_SCORE_FILE" \
+        '1' '1' "\$DEEP6_REVISION" "\$FINAL_SCORE_FILE" "${task.cpus}" \
         >> "\$METADATA_FILE"
 
     echo "Deep6 sample=${prefix} type=${type} predictions=\$PREDICTION_COUNT scores=\$FINAL_SCORE_FILE"

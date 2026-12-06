@@ -40,7 +40,7 @@ resources are ready; all tools do not need to run at the same time.
 | geNomad | `--genomad_cpus` |
 | VirSorter2 | `--virsorter2_cpus` |
 | Cenote-Taker3 | `--ct3_cpus` |
-| Deep6 | `--deep6_cpus` |
+| Deep6 | `--deep6_cpus` (one CPU per worker, default 1) |
 | DeepMicroClass2 | `--deepmicroclass2_cpus` |
 | VirBot | `--virbot_cpus` |
 | GiantHunter | `--gianthunter_cpus` |
