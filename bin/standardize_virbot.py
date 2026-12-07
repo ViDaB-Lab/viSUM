@@ -115,7 +115,7 @@ def parse_score(value: str | None, sequence_id: str) -> tuple[float, str]:
         raise ValueError(
             f"RNA-viral gene fraction outside 0-1 for {sequence_id}: {cleaned}"
         )
-    if numeric < VIRBOT_MINIMUM_GENE_FRACTION:
+    if numeric < round(VIRBOT_MINIMUM_GENE_FRACTION, 2):
         raise ValueError(
             f"VirBot-positive sequence is below VirBot's internal cutoff for "
             f"{sequence_id}: {cleaned}"
