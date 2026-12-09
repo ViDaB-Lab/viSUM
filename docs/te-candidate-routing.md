@@ -35,8 +35,8 @@ Under each sample's `viharmony/` folder, the relevant files are:
 - `<sample>.viral_candidates.summary.tsv`
 - `audit/<sample>.candidate_routing_audit.tsv.gz`
 
-The two candidate FASTAs are disjoint. The combined viral FASTA contains retained
-and provisional viral candidates with explicit labels. Legacy views in
+The two candidate FASTAs are disjoint. The combined viral FASTA contains both
+`confident` and `supported` candidates, as labeled in the summary. Legacy views in
 `audit/legacy/` are not additional candidates. Review tables may overlap the
 exports because warnings do not automatically remove a candidate. See the
 [reporting bundle](reporting-bundle.md) for all columns and locations.

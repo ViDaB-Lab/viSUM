@@ -5,14 +5,14 @@
 ## Start with the summary and matching sequences
 
 `<sample>.viral_candidates.summary.tsv` describes the sequences exported in
-`<sample>.viral_candidates.fasta`. The combined export includes retained and
-provisional candidates. Check `candidate_status`, `viral_confidence`, conflicts
-and `review_flags` rather than treating every FASTA record as equally supported.
+`<sample>.viral_candidates.fasta`. The combined export includes `confident`
+and `supported` candidates. Check `candidate_status`, `viral_confidence`,
+conflicts and `review_flags` to understand the evidence for each sequence.
 
-- **Retained candidates** pass the applicable viral-retention rules. Evidence
-  strength and conflicts still need interpretation.
-- **Provisional candidates** remain accessible with a provisional label; they
-  should not be presented as confirmed viral genomes.
+- **`confident`** candidates meet the primary viral evidence rules.
+- **`supported`** candidates have viral evidence and merit additional review.
+  For example, a candidate may have support from a single qualifying tool or
+  may need more evidence to resolve a conflict.
 - **TE candidates** are exported separately under `TE_candidates/`. Strong,
   coherent TE evidence can explain an otherwise virus-like prediction.
 - **Review tables** collect reasons and warnings. A record may be flagged in a
@@ -33,8 +33,8 @@ VirSorter2 hallmark evidence does not exempt a record from this rule.
 At least one viCAT viral-supported locus must have protein length >=100 aa,
 bitscore >=100, and query and subject coverage both >=50%. For an extracted
 region, the supporting locus must lie within that region. A failing primary
-call becomes provisional rather than being deleted; provisional records remain
-available in the combined viral export when assigned to that destination.
+call moves to `supported` and remains in the combined viral export when
+assigned to that destination.
 The rule does not alter DNA calls, taxonomy thresholds or TE-routing rules.
 
 Set `--rna_pair_homology_floor false` to disable it. The observed reduction in

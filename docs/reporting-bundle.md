@@ -1,6 +1,6 @@
 # viHARMONY reporting bundle
 
-`reporting-bundle-v1.1` organizes the completed viHARMONY results. The summary,
+`reporting-bundle-v1.2` organizes the completed viHARMONY results. The summary,
 quality, group and review views describe existing decisions; they do not
 independently reclassify candidates. Start with the viral summary and matching
 FASTA, then consult the detail tables below. See [interpreting results](interpretation.md).
@@ -41,9 +41,11 @@ vcontact3_group_status review_flags
 The original ID identifies the input source, including the source parent of
 extracted records. Parent ID and coordinates are `NA` for an intact input;
 the original self-parent mapping remains unchanged in the detailed audit.
-Conflict tokens retain type (`cellular:tool;plasmid:tool`). Candidate status
-copies `viral_decision`, not hypothetical eligibility before TE routing.
-Viral confidence does not measure confidence in TE identity. Taxonomy support
+Conflict tokens retain type (`cellular:tool;plasmid:tool`). `candidate_status`
+reports `confident` for `retained_viral` and `retained_provirus`, and `supported`
+for `provisional_viral` and `provisional_provirus`. `record_type` identifies intact
+contigs and extracted regions. The audit preserves the original `viral_decision`
+values. Viral confidence describes viral-origin evidence. Taxonomy support
 copies the existing reported-rank confidence/tools, without inventing votes.
 The full semicolon lineage keeps all nine ranks and unclassified placeholders.
 

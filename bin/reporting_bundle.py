@@ -10,7 +10,7 @@ import re
 from contextlib import ExitStack
 from pathlib import Path
 
-VERSION = "reporting-bundle-v1.1"
+VERSION = "reporting-bundle-v1.2"
 RANKS = ("domain", "realm", "kingdom", "phylum", "class", "order", "family", "genus", "species")
 GROUP_RANKS = ("realm", "kingdom", "phylum", "class", "order", "family", "subfamily", "genus")
 SUMMARY_COLUMNS = [
@@ -38,6 +38,12 @@ GROUP_COLUMNS = [
     "network_support", "vog_support", "standardization_decision", "host_domain", "vog_host_domain",
 ]
 REVIEW_COLUMNS = [*SUMMARY_COLUMNS, "review_category", "review_reason"]
+CANDIDATE_STATUS = {
+    "retained_viral": "confident",
+    "retained_provirus": "confident",
+    "provisional_viral": "supported",
+    "provisional_provirus": "supported",
+}
 QUALITY_MAP = {
     "checkv_record_length_nt": "length", "completeness_percent": "completeness",
     "contamination_percent": "contamination", "proviral_length_nt": "proviral_length",
@@ -152,10 +158,12 @@ def summary_row(sample, metadata, reasons, quality):
     qualities = {r["checkv_quality"] for r in direct}
     complete = {r["checkv_complete_call"] for r in direct}
     result = {key: cell(metadata.get(key)) for key in SUMMARY_COLUMNS}
+    decision = metadata["viral_decision"]
     result.update(sample_id=sample, original_sequence_id=cell(metadata["original_contig_name"]),
                   normalized_parent_id=parent if final != parent else "NA",
                   coordinates=cell(metadata["provirus_coordinates"]), length_nt=cell(metadata["refined_length"]),
-                  candidate_status=metadata["viral_decision"], conflict_tools=";".join(conflicts) or "NA",
+                  candidate_status=CANDIDATE_STATUS.get(decision, decision),
+                  conflict_tools=";".join(conflicts) or "NA",
                   reported_taxonomy=metadata["strict_taxonomy"],
                   reported_taxonomy_rank=metadata["strict_taxonomy_rank"],
                   taxonomy_support_status=metadata["strict_taxonomy_confidence"],

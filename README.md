@@ -52,8 +52,8 @@ Replace the input path with your own file. Use `--type rna` for assembled
 transcripts. Raw reads and protein FASTAs are not the analysis input.
 
 Start with `results/sample01_results/viharmony/sample01.viral_candidates.summary.tsv`
-and the matching `.fasta`. The FASTA includes retained and provisional
-candidates: check the summary labels. Taxonomy, TE exports, CheckV results,
+and the matching `.fasta`. Both `confident` and `supported` candidates are in
+the same FASTA. Taxonomy, TE exports, CheckV results,
 vCONTACT3 context and detailed audits are also available.
 
 Repeat the same analysis command with `-resume` to continue an interrupted
@@ -111,12 +111,12 @@ your workstation or cluster using the [resource guide](docs/resources.md).
   depth; deeper predictions remain in the audits. A deeper cap permits, but
   does not create, a supported genus or species assignment.
 - **RNA homology safeguard enabled by default.** Weak Deep6/viCAT-only RNA
-  consensus becomes provisional unless a viral-supported protein match passes
-  the existing homology floor. Disable with `--rna_pair_homology_floor false`;
+  candidates are labeled `supported` when they lack a viral protein match that
+  passes the existing homology floor. Disable with `--rna_pair_homology_floor false`;
   see [interpretation](docs/interpretation.md).
 - **Clearer viral and TE outputs.** Viral candidates have one combined FASTA
-  with retained/provisional labels. TE candidates have a separate FASTA and
-  summary. Review reasons are tables, not additional FASTA exports.
+  with `confident` and `supported` labels in the summary. TE candidates have a separate
+  FASTA and summary, and review reasons are listed in tables.
 - **More accessible summaries.** Outputs include original/parent identifiers,
   CheckV assessment scope and completeness, vCONTACT3 group context, and `NA`
   placeholders for missing values.
@@ -146,7 +146,7 @@ flowchart TD
     M2 --> ASIDE["Set aside inputs without sufficient viral support"]
     M2 --> M3["Module 3 · Classification refinement<br/>Add taxonomy, gene-sharing groups and TE context"]
     M3 --> M4["Module 4 · viHARMONY<br/>Integrate origin, taxonomy, conflicts and evidence scope"]
-    M4 --> VIRAL["Viral candidates · retained/provisional labels"]
+    M4 --> VIRAL["Viral candidates · confident and supported"]
     M4 --> TE["TE candidates · separate export"]
     M4 --> REVIEW["Review tables and detailed audits"]
 ```

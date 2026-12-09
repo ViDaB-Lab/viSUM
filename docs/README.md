@@ -13,7 +13,7 @@ and resume. The examples use Conda; substitute your installed backend.
 | Set CPUs/RAM for each program | [Resources](resources.md) |
 | Run on a SLURM cluster | [SLURM](resources.md#slurm) |
 | Continue a failed/interrupted analysis | [Resume](usage.md#7-resume-an-interrupted-analysis) |
-| Understand retained, provisional and TE candidates | [Interpretation](interpretation.md) |
+| Understand confident, supported and TE candidates | [Interpretation](interpretation.md) |
 | Find an output file or column | [Reporting reference](reporting-bundle.md) |
 | Understand TEsorter flags | [TE interpretation](te-candidate-routing.md) |
 | Interpret CheckV results | [CheckV context](checkv-evidence-context.md) |

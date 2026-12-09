@@ -171,9 +171,9 @@ results/sample01_results/viharmony/
   sample01.taxonomy.tsv
 ```
 
-The viral FASTA contains both retained and provisional candidates. Read
-`candidate_status` in the summary to distinguish them. It is a set of
-candidate sequences, not a count of distinct confirmed viruses.
+The viral FASTA contains both `confident` and `supported` candidate sequences.
+Use `candidate_status` in the summary to distinguish the two groups. Multiple
+contigs or fragments can come from the same virus.
 
 TE candidates have separate FASTA/summary files in `TE_candidates/`.
 CheckV details are in `quality/`, vCONTACT3 context in `groups/`, and
