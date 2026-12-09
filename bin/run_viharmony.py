@@ -1431,6 +1431,23 @@ def candidate_routing_sinks(prefix):
         yield writers
 
 
+def deep6_realm_for_reporting(rows: list[dict[str, str]], final_id: str, msl: MslCatalog) -> str:
+    realms = {
+        clean_taxon(row.get(RANK_COLUMNS["realm"], ""), "realm")
+        for row in rows
+        if row.get("tool") == "deep6"
+        and row.get("sequence_id") == final_id
+        and row.get("classification") == "virus"
+        and row.get("evidence_strength", "").strip() in {"", "qualified", "strong"}
+        and not is_review_only_evidence(row)
+    }
+    realms.discard("")
+    if len(realms) != 1:
+        return ""
+    realm = next(iter(realms))
+    return realm if ("realm", realm) in msl.by_taxon else ""
+
+
 def evaluate_candidate(task: CandidateTask, context: CandidateContext, msl: MslCatalog) -> CandidateResult:
     """Evaluate one complete candidate; decision rules are unchanged."""
     final_id = task.final_id
@@ -1439,7 +1456,6 @@ def evaluate_candidate(task: CandidateTask, context: CandidateContext, msl: MslC
     evidence_audit_rows = []
     taxonomy_audit_rows = []
     reconciliation_audit_rows = []
-    review = None
     region = task.region
     record_type = region["record_type"].strip()
     parent_id = task.parent_id
@@ -1773,19 +1789,50 @@ def evaluate_candidate(task: CandidateTask, context: CandidateContext, msl: MslC
         reasons.append("likely_retroelement")
     elif tesorter_summary["sequence_interpretation"] == "ambiguous_mobile_element":
         reasons.append("ambiguous_mobile_element")
-    if taxonomy.strict_rank == "domain": reasons.append("taxonomy_unclassified")
-    if reasons:
-        review = {"final_sequence_id": final_id, "review_reasons": ",".join(reasons), **metadata}
-
     reporting_audit = apply_taxonomy_reporting_cap(metadata, taxonomy, context.max_rank, context.sample_id)
     routing_audit = te_routing.describe_candidate(
         metadata, evidence_audit_rows, reporting_audit, taxonomy_audit_rows,
         context.sample_id, previous_decision, previous_confidence)
+
+    # Deep6 supplies a realm for reporting only after evidence and TE routing.
+    if (
+        routing_audit["candidate_destination"] == "viral_candidates"
+        and taxonomy.strict_rank == "domain" and not taxonomy.votes
+        and not cellular and not reported_plasmid_conflicts
+        and "deep6" in (strong_tools | qualified_tools)
+        and (realm := deep6_realm_for_reporting(rows, final_id, msl))
+    ):
+        for mode, lineage, confidence in (
+            ("strict", taxonomy.strict, "single_method_provisional"),
+            ("exploratory", taxonomy.exploratory, "provisional"),
+        ):
+            lineage["realm"] = realm
+            metadata[mode + "_taxonomy"] = taxonomy_string(lineage)
+            metadata[mode + "_taxonomy_rank"] = "realm"
+            metadata[mode + "_taxonomy_confidence"] = confidence
+            metadata[mode + "_taxonomy_supporting_tools"] = "deep6"
+            metadata[mode + "_taxonomy_supporting_method_families"] = "sequence_composition"
+        metadata["strict_taxonomy_stop_reason"] = "deep6_realm_fallback"
+        metadata["exploratory_taxonomy_status"] = "matches_strict"
+        taxonomy_audit_rows.append({
+            "sample_id": context.sample_id, "final_sequence_id": final_id,
+            "tool": "deep6", "method_family": "sequence_composition", "rank": "realm",
+            "taxon": realm, "tier": "provisional", "valid": True, "accepted": True,
+            "reason": "deep6_realm_fallback",
+        })
+        reporting_audit = apply_taxonomy_reporting_cap(
+            metadata, taxonomy, context.max_rank, context.sample_id)
+        routing_audit.update(
+            reported_taxonomy=metadata["strict_taxonomy"],
+            reported_taxonomy_rank=metadata["strict_taxonomy_rank"],
+            uncapped_taxonomy=reporting_audit["uncapped_strict_taxonomy"],
+        )
+    elif taxonomy.strict_rank == "domain":
+        reasons.append("taxonomy_unclassified")
     metadata.update({name: routing_audit[name] for name in te_routing.METADATA_COLUMNS})
     if routing_audit["candidate_destination"] == "TE_candidates":
         metadata["viral_decision"] = "TE_candidate"
-    if review is not None:
-        review.update(metadata)
+    review = {"review_reasons": ",".join(reasons), **metadata} if reasons else None
 
     # Compact/none never emit these audits. Do not ship unused audit copies
     # back through the process queue or retain them in the parent.
